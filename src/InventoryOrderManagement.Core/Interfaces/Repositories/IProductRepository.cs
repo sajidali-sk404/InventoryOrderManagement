@@ -7,6 +7,8 @@ public interface IProductRepository : IRepository<Product>
 {
     Task<Product?> GetActiveByIdWithCategoryAsync(int id, CancellationToken cancellationToken = default);
 
+    Task<Product?> GetByIdWithCategoryAsync(int id, CancellationToken cancellationToken = default);
+
     Task<(IReadOnlyList<Product> Products, int TotalCount)> SearchAsync(
         ProductQueryParameters query,
         CancellationToken cancellationToken = default);

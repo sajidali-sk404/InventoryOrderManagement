@@ -19,6 +19,13 @@ public sealed class ProductRepository : Repository<Product>, IProductRepository
             .FirstOrDefaultAsync(product => product.Id == id && product.IsActive, cancellationToken);
     }
 
+    public Task<Product?> GetByIdWithCategoryAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return Context.Products
+            .Include(product => product.Category)
+            .FirstOrDefaultAsync(product => product.Id == id, cancellationToken);
+    }
+
     public async Task<(IReadOnlyList<Product> Products, int TotalCount)> SearchAsync(
         ProductQueryParameters query,
         CancellationToken cancellationToken = default)
