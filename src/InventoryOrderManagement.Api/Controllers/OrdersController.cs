@@ -76,4 +76,18 @@ public sealed class OrdersController : ControllerBase
         var order = await _orderService.UpdateStatusAsync(id, request.Status!.Value, cancellationToken);
         return Ok(order);
     }
+
+    /// <summary>
+    /// Cancels a Pending or Confirmed order, restores its stock, and records reversal movements.
+    /// Shipped, Delivered, and already-cancelled orders cannot be cancelled.
+    /// </summary>
+    [HttpPost("{id:int}/cancel")]
+    [ProducesResponseType(typeof(OrderDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<OrderDto>> Cancel(int id, CancellationToken cancellationToken)
+    {
+        var order = await _orderService.CancelAsync(id, cancellationToken);
+        return Ok(order);
+    }
 }

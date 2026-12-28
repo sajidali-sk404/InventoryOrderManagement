@@ -15,4 +15,6 @@ public interface IOrderService
     Task<OrderDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken = default);
 
     Task<OrderDto> UpdateStatusAsync(int id, OrderStatus newStatus, CancellationToken cancellationToken = default);
+
+    Task<OrderDto> CancelAsync(int id, CancellationToken cancellationToken = default);
 }

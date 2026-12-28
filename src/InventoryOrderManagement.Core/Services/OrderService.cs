@@ -124,6 +124,48 @@ public sealed class OrderService : IOrderService
         return MapToDto(order);
     }
 
+    public async Task<OrderDto> CancelAsync(int id, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        try
+        {
+            var order = await GetOrderWithDetailsOrThrowAsync(id, cancellationToken);
+
+            if (order.Status is not (OrderStatus.Pending or OrderStatus.Confirmed))
+            {
+                var message = order.Status == OrderStatus.Cancelled
+                    ? $"Order {order.OrderNumber} is already cancelled."
+                    : $"Order {order.OrderNumber} is {order.Status} and cannot be cancelled.";
+                throw new ConflictException(message);
+            }
+
+            foreach (var item in order.Items)
+            {
+                var product = item.Product;
+                product.IncreaseStock(item.Quantity);
+                product.StockMovements.Add(new StockMovement
+                {
+                    ProductId = product.Id,
+                    Change = item.Quantity,
+                    Reason = StockMovementReasons.OrderCancelled(order.OrderNumber)
+                });
+            }
+
+            order.Status = OrderStatus.Cancelled;
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            _logger.LogInformation("Order {OrderNumber} cancelled and stock restored.", order.OrderNumber);
+            return MapToDto(order);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+    }
+
     private async Task<Order> GetOrderWithDetailsOrThrowAsync(int id, CancellationToken cancellationToken)
     {
         return await _orderRepository.GetByIdWithDetailsAsync(id, cancellationToken)
