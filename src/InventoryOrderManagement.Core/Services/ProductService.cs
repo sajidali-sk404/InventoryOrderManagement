@@ -119,6 +119,44 @@ public sealed class ProductService : IProductService
         return MapToDto(product);
     }
 
+    public async Task<ProductDto> AdjustStockAsync(
+        int id,
+        AdjustStockRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request.Change == 0)
+        {
+            throw new DomainException("Stock change cannot be zero.");
+        }
+
+        var product = await GetActiveProductOrThrowAsync(id, cancellationToken);
+
+        if (request.Change > 0)
+        {
+            product.IncreaseStock(request.Change);
+        }
+        else
+        {
+            product.DecreaseStock(-request.Change);
+        }
+
+        var reason = request.Reason.Trim();
+        product.StockMovements.Add(new StockMovement
+        {
+            ProductId = product.Id,
+            Change = request.Change,
+            Reason = reason
+        });
+
+        await _productRepository.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Stock adjusted for product {ProductId} ({Sku}) by {Change}. New stock: {Stock}.",
+            product.Id, product.Sku, request.Change, product.StockQuantity);
+        LogLowStockIfNeeded(product);
+
+        return MapToDto(product);
+    }
+
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
         var product = await GetActiveProductOrThrowAsync(id, cancellationToken);

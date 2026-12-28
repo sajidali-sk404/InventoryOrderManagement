@@ -76,6 +76,23 @@ public sealed class ProductsController : ControllerBase
     }
 
     /// <summary>
+    /// Adjusts stock up or down and records the change with a reason in the stock movement history.
+    /// </summary>
+    [HttpPost("{id:int}/stock")]
+    [ProducesResponseType(typeof(ProductDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductDto>> AdjustStock(
+        int id,
+        [FromBody] AdjustStockRequest request,
+        CancellationToken cancellationToken)
+    {
+        var product = await _productService.AdjustStockAsync(id, request, cancellationToken);
+        return Ok(product);
+    }
+
+    /// <summary>
     /// Soft-deletes a product by marking it inactive so historical orders remain intact.
     /// </summary>
     [HttpDelete("{id:int}")]
