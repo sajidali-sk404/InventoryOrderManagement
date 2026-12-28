@@ -1,5 +1,6 @@
 using InventoryOrderManagement.Core.Constants;
 using InventoryOrderManagement.Core.Discounts;
+using InventoryOrderManagement.Core.DTOs.Common;
 using InventoryOrderManagement.Core.DTOs.Orders;
 using InventoryOrderManagement.Core.Entities;
 using InventoryOrderManagement.Core.Enums;
@@ -34,6 +35,34 @@ public sealed class OrderService : IOrderService
         _logger = logger;
     }
 
+    public async Task<PagedResult<OrderSummaryDto>> GetAllAsync(
+        OrderQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var normalizedQuery = new OrderQueryParameters
+        {
+            Status = query.Status,
+            CustomerId = query.CustomerId,
+            From = query.From,
+            To = query.To,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var (orders, totalCount) = await _orderRepository.SearchAsync(normalizedQuery, cancellationToken);
+        var items = orders.Select(MapToSummaryDto).ToList();
+
+        return new PagedResult<OrderSummaryDto>(items, page, pageSize, totalCount);
+    }
+
+    public async Task<OrderDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var order = await GetOrderWithDetailsOrThrowAsync(id, cancellationToken);
+        return MapToDto(order);
+    }
+
     public async Task<OrderDto> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken = default)
     {
         ValidateItems(request.Items);
@@ -62,6 +91,54 @@ public sealed class OrderService : IOrderService
             await transaction.RollbackAsync(CancellationToken.None);
             throw;
         }
+    }
+
+    public async Task<OrderDto> UpdateStatusAsync(
+        int id,
+        OrderStatus newStatus,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await GetOrderWithDetailsOrThrowAsync(id, cancellationToken);
+        var nextStatus = GetNextStatus(order.Status);
+
+        if (nextStatus is null)
+        {
+            throw new ConflictException($"Order {order.OrderNumber} is {order.Status} and cannot change status.");
+        }
+
+        if (newStatus == OrderStatus.Cancelled)
+        {
+            throw new ConflictException("Orders cannot be cancelled through the status endpoint. Use the cancel endpoint.");
+        }
+
+        if (newStatus != nextStatus.Value)
+        {
+            throw new ConflictException(
+                $"Invalid status transition from {order.Status} to {newStatus}. Allowed next status: {nextStatus.Value}.");
+        }
+
+        order.Status = newStatus;
+        await _orderRepository.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Order {OrderNumber} status changed to {Status}.", order.OrderNumber, order.Status);
+        return MapToDto(order);
+    }
+
+    private async Task<Order> GetOrderWithDetailsOrThrowAsync(int id, CancellationToken cancellationToken)
+    {
+        return await _orderRepository.GetByIdWithDetailsAsync(id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Order), id);
+    }
+
+    private static OrderStatus? GetNextStatus(OrderStatus currentStatus)
+    {
+        return currentStatus switch
+        {
+            OrderStatus.Pending => OrderStatus.Confirmed,
+            OrderStatus.Confirmed => OrderStatus.Shipped,
+            OrderStatus.Shipped => OrderStatus.Delivered,
+            _ => null
+        };
     }
 
     private static void ValidateItems(IReadOnlyCollection<OrderItemRequest> items)
@@ -214,5 +291,17 @@ public sealed class OrderService : IOrderService
                 item.Product.Sku,
                 item.Quantity,
                 item.UnitPrice)).ToList());
+    }
+
+    private static OrderSummaryDto MapToSummaryDto(Order order)
+    {
+        return new OrderSummaryDto(
+            order.Id,
+            order.OrderNumber,
+            order.CustomerId,
+            order.Customer.FullName,
+            order.OrderDate,
+            order.Status,
+            order.TotalAmount);
     }
 }
