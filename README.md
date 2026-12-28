@@ -182,6 +182,10 @@ The test suite covers:
 
 ## Screenshots
 
-Screenshots of Swagger UI are stored under `docs/screenshots/`:
+Swagger UI running against the seeded database:
 
-_(to be added after the live API verification pass)_
+![Swagger UI overview](docs/screenshots/swagger-overview.png)
+
+![Orders endpoints in Swagger UI](docs/screenshots/swagger-orders.png)
+
+![Report endpoints in Swagger UI](docs/screenshots/swagger-reports.png)
