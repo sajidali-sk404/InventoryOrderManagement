@@ -1,6 +1,10 @@
 using System.Reflection;
 using InventoryOrderManagement.Api.Middleware;
+using InventoryOrderManagement.Core.Interfaces.Repositories;
+using InventoryOrderManagement.Core.Interfaces.Services;
+using InventoryOrderManagement.Core.Services;
 using InventoryOrderManagement.Infrastructure.Persistence;
+using InventoryOrderManagement.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 
@@ -31,6 +35,10 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContext<InventoryDbContext>(options =>
     options.UseSqlServer(connectionString, sqlOptions =>
         sqlOptions.MigrationsAssembly(typeof(InventoryDbContext).Assembly.FullName)));
+
+builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options =>
