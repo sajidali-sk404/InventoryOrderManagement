@@ -26,14 +26,17 @@ public sealed class ReportRepository : IReportRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<SalesSummaryDto> GetSalesSummaryAsync(
+    public async Task<SalesSummaryDto> GetSalesSummaryAsync(
         DateTime from,
         DateTime to,
         CancellationToken cancellationToken = default)
     {
-        return _context.Database
+        // EXEC is not composable, so fetch the single aggregate row first and pick it on the client.
+        var rows = await _context.Database
             .SqlQuery<SalesSummaryDto>($"EXEC [dbo].[sp_GetSalesSummary] @From = {from}, @To = {to}")
-            .SingleAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
+
+        return rows.Single();
     }
 
     public async Task<IReadOnlyList<TopSellingProductDto>> GetTopSellingProductsAsync(
