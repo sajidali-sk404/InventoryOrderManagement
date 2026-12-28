@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "4h0/goeRW8A=",
+  "success": true,
+  "projectFilePath": "C:\\Work Folder\\InventoryOrderManagement\\InventoryOrderManagement.API\\InventoryOrderManagement.API.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\sajid\\.nuget\\packages\\microsoft.aspnetcore.openapi\\10.0.16\\microsoft.aspnetcore.openapi.10.0.16.nupkg.sha512",
+    "C:\\Users\\sajid\\.nuget\\packages\\microsoft.openapi\\2.13.0\\microsoft.openapi.2.13.0.nupkg.sha512"
+  ],
+  "logs": []
+}
